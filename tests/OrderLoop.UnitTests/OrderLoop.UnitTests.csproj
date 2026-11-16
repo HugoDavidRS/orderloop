@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Orders/OrderLoop.Orders.Api/OrderLoop.Orders.Api.csproj" />
+  </ItemGroup>
+</Project>
