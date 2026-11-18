@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  formato:
+    name: Formato
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet format OrderLoop.slnx --verify-no-changes --verbosity minimal
+
+  unitarias:
+    name: Unitarias (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet build OrderLoop.slnx -c Release
+      - run: dotnet test --project tests/OrderLoop.UnitTests -c Release --no-build
+
+  integracion:
+    name: Integración (Testcontainers)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet build OrderLoop.slnx -c Release
+      - name: Pruebas con cobertura
+        run: >-
+          dotnet test --solution OrderLoop.slnx -c Release --no-build
+          --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+          --results-directory ${{ github.workspace }}/TestResults
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: resultados-pruebas
+          path: TestResults/
