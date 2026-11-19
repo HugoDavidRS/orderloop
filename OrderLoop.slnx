@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/BuildingBlocks/OrderLoop.Contracts/OrderLoop.Contracts.csproj" />
+    <Project Path="src/BuildingBlocks/OrderLoop.Messaging/OrderLoop.Messaging.csproj" />
     <Project Path="src/Orders/OrderLoop.Orders.Api/OrderLoop.Orders.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
