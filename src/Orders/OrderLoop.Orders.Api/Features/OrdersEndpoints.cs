@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OrderLoop.Contracts;
+using OrderLoop.Messaging.Outbox;
 using OrderLoop.Orders.Domain;
 using OrderLoop.Orders.Persistence;
 
@@ -34,6 +36,7 @@ internal static class OrdersEndpoints
         PlaceOrderRequest request,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         OrdersDbContext db,
+        IOutbox outbox,
         TimeProvider clock,
         CancellationToken ct)
     {
@@ -74,6 +77,17 @@ internal static class OrdersEndpoints
             clock.GetUtcNow());
 
         db.Orders.Add(order);
+
+        // El evento se guarda en la misma transacción que el pedido: no hay pedido sin evento
+        // ni evento sin pedido, aunque RabbitMQ esté caído en este momento.
+        outbox.Enqueue(new OrderPlaced(
+            Guid.CreateVersion7(),
+            order.CreatedAt,
+            order.Id,
+            order.CustomerId,
+            order.Total,
+            [.. order.Lines.Select(l => new OrderPlacedLine(l.Sku, l.Quantity))]));
+
         try
         {
             await db.SaveChangesAsync(ct);

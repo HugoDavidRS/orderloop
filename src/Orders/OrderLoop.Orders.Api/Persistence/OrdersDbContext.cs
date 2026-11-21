@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OrderLoop.Messaging;
 using OrderLoop.Orders.Domain;
 
 namespace OrderLoop.Orders.Persistence;
@@ -48,5 +49,7 @@ public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options) :
             product.Property(p => p.Price).HasPrecision(12, 2);
             product.HasData(Catalog.Seed);
         });
+
+        modelBuilder.AddMessagingTables();
     }
 }
