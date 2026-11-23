@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>OrderLoop.Inventory</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../BuildingBlocks/OrderLoop.Messaging/OrderLoop.Messaging.csproj" />
+    <ProjectReference Include="../../BuildingBlocks/OrderLoop.ServiceDefaults/OrderLoop.ServiceDefaults.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OrderLoop.UnitTests" />
+    <InternalsVisibleTo Include="OrderLoop.IntegrationTests" />
+  </ItemGroup>
+</Project>
