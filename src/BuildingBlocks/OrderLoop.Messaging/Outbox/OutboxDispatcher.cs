@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -69,14 +70,29 @@ internal sealed partial class OutboxDispatcher<TDbContext>(
         var published = 0;
         foreach (var message in batch)
         {
+            // El span de publicación continúa la traza que originó el evento (la petición HTTP o
+            // el mensaje que se estaba procesando) y su contexto viaja al consumidor.
+            using var activity = MessagingTelemetry.StartPublish(message, options.Value.Exchange);
+            var headers = new Dictionary<string, string>(message.Headers, StringComparer.Ordinal);
+            if (activity is not null)
+            {
+                MessagingTelemetry.Inject(activity.Context, headers);
+            }
+
             try
             {
-                await publisher.PublishAsync(message, ct);
+                await publisher.PublishAsync(message, headers, ct);
                 message.PublishedAt = clock.GetUtcNow();
                 published++;
+
+                var type = new KeyValuePair<string, object?>("messaging.rabbitmq.destination.routing_key", message.Type);
+                MessagingTelemetry.Published.Add(1, type);
+                MessagingTelemetry.OutboxDelay.Record((message.PublishedAt.Value - message.OccurredAt).TotalMilliseconds, type);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+                activity?.AddException(ex);
                 // Se corta el lote para no adelantar mensajes posteriores al que falló.
                 message.Attempts++;
                 message.LastError = Truncate(ex.Message, 512);
