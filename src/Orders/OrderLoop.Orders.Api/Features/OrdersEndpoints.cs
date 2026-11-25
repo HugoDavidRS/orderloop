@@ -100,6 +100,7 @@ internal static class OrdersEndpoints
             return TypedResults.Ok(OrderResponse.From(winner!));
         }
 
+        OrdersTelemetry.OrderPlaced();
         return TypedResults.Accepted($"/orders/{order.Id}", OrderResponse.From(order));
     }
 

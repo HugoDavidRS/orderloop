@@ -7,7 +7,7 @@ using OrderLoop.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults<WebApplicationBuilder, PaymentsDbContext>("Payments");
+builder.AddServiceDefaults<WebApplicationBuilder, PaymentsDbContext>("Payments", serviceName: "payments");
 
 builder.Services.Configure<FakeGatewayOptions>(builder.Configuration.GetSection(FakeGatewayOptions.SectionName));
 builder.Services.AddSingleton<IPaymentGateway, FakePaymentGateway>();

@@ -4,5 +4,6 @@
     <ProjectReference Include="../../src/Inventory/OrderLoop.Inventory.Api/OrderLoop.Inventory.Api.csproj" />
     <ProjectReference Include="../../src/Payments/OrderLoop.Payments.Api/OrderLoop.Payments.Api.csproj" />
     <ProjectReference Include="../../src/BuildingBlocks/OrderLoop.Messaging/OrderLoop.Messaging.csproj" />
+    <ProjectReference Include="../../src/BuildingBlocks/OrderLoop.ServiceDefaults/OrderLoop.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>

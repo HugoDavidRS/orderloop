@@ -6,7 +6,7 @@ using OrderLoop.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults<WebApplicationBuilder, InventoryDbContext>("Inventory");
+builder.AddServiceDefaults<WebApplicationBuilder, InventoryDbContext>("Inventory", serviceName: "inventory");
 
 builder.Services.AddMessaging<InventoryDbContext>(builder.Configuration, queueName: "inventory")
     .AddHandler<OrderPlaced, OrderPlacedHandler>()
