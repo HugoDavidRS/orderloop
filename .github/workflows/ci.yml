@@ -61,3 +61,17 @@ jobs:
         with:
           name: resultados-pruebas
           path: TestResults/
+
+  compose:
+    name: docker compose (prueba de humo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --build --wait postgres rabbitmq
+      - run: docker compose up -d --build orders inventory payments dashboard
+      - run: ./scripts/smoke.sh
+      - name: Logs si falla
+        if: failure()
+        run: docker compose logs --no-color
+      - run: docker compose down -v
+        if: always()
