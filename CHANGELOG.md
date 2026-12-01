@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones según
 [SemVer](https://semver.org/lang/es/).
 
+## [1.0.1] - 2026-12-01
+
+### Corregido
+- El apagado de un servicio podía quedarse hasta 20 s esperando a que RabbitMQ confirmara el
+  cierre del canal, y en las pruebas de integración eso aparecía como un fallo intermitente por
+  tiempo agotado. Ahora el cierre de canales y conexiones tiene un límite de 3 s y, si se agota,
+  se aborta.
+
 ## [1.0.0] - 2026-11-28
 
 ### Agregado
@@ -40,6 +48,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - API de pedidos con EF Core y PostgreSQL, catálogo e `Idempotency-Key`.
 - CI con formato, pruebas unitarias en Linux y Windows e integración con Testcontainers.
 
+[1.0.1]: https://github.com/HugoDavidRS/orderloop/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/HugoDavidRS/orderloop/compare/v0.4.0...v1.0.0
 [0.4.0]: https://github.com/HugoDavidRS/orderloop/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/HugoDavidRS/orderloop/compare/v0.2.0...v0.3.0
