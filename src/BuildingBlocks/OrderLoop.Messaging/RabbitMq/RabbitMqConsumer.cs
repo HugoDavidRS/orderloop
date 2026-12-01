@@ -217,11 +217,7 @@ internal sealed partial class RabbitMqConsumer<TDbContext>(
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
-        if (_channel is not null)
-        {
-            await _channel.CloseAsync(cancellationToken);
-            _channel.Dispose();
-        }
+        await ChannelShutdown.CloseQuietlyAsync(_channel);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Escuchando la cola {Queue}: {Events}")]

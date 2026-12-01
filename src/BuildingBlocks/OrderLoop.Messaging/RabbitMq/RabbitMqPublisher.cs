@@ -68,12 +68,7 @@ internal sealed class RabbitMqPublisher(RabbitMqConnection connection, IOptions<
 
     public async ValueTask DisposeAsync()
     {
-        if (_channel is not null)
-        {
-            await _channel.CloseAsync();
-            _channel.Dispose();
-        }
-
+        await ChannelShutdown.CloseQuietlyAsync(_channel);
         _gate.Dispose();
     }
 }
