@@ -2,7 +2,7 @@
 #   docker build --build-arg SERVICE=Orders -t orderloop-orders .
 # SERVICE es Orders, Inventory o Payments.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG SERVICE
 WORKDIR /src
 
