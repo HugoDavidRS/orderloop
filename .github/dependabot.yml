@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      opentelemetry:
+        patterns: ["OpenTelemetry*"]
+      efcore:
+        patterns: ["Microsoft.EntityFrameworkCore*", "Npgsql*", "EFCore.*"]
+      pruebas:
+        patterns: ["xunit*", "Testcontainers*", "Microsoft.Testing*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
