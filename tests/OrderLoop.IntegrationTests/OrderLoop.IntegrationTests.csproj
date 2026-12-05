@@ -2,9 +2,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.RabbitMq" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Orders/OrderLoop.Orders.Api/OrderLoop.Orders.Api.csproj" />
+    <ProjectReference Include="../../src/BuildingBlocks/OrderLoop.Messaging/OrderLoop.Messaging.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />

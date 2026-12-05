@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Eventos de integración compartidos entre los servicios de OrderLoop.</Description>
+  </PropertyGroup>
+</Project>

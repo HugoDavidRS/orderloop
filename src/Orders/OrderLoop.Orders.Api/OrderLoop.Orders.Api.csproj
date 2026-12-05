@@ -12,6 +12,9 @@
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../BuildingBlocks/OrderLoop.Messaging/OrderLoop.Messaging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="OrderLoop.UnitTests" />
     <InternalsVisibleTo Include="OrderLoop.IntegrationTests" />
   </ItemGroup>

@@ -13,11 +13,10 @@ public sealed class OrdersApiTests(Infrastructure infra) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         var connection = await infra.CreateDatabaseAsync("orders");
-        _factory = new ServiceFactory<OrdersApi>(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:Orders"] = connection,
-            ["Database:MigrateOnStartup"] = "true",
-        });
+        var settings = infra.MessagingSettings(Guid.NewGuid().ToString("N"));
+        settings["ConnectionStrings:Orders"] = connection;
+        settings["Database:MigrateOnStartup"] = "true";
+        _factory = new ServiceFactory<OrdersApi>(settings);
         _client = _factory.CreateClient();
     }
 
