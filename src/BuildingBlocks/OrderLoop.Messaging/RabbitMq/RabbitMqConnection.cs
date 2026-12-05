@@ -63,12 +63,7 @@ internal sealed partial class RabbitMqConnection(
 
     public async ValueTask DisposeAsync()
     {
-        if (_connection is not null)
-        {
-            await _connection.CloseAsync();
-            _connection.Dispose();
-        }
-
+        await ChannelShutdown.CloseQuietlyAsync(_connection);
         _gate.Dispose();
     }
 
