@@ -2,7 +2,10 @@
   <Folder Name="/src/">
     <Project Path="src/BuildingBlocks/OrderLoop.Contracts/OrderLoop.Contracts.csproj" />
     <Project Path="src/BuildingBlocks/OrderLoop.Messaging/OrderLoop.Messaging.csproj" />
+    <Project Path="src/BuildingBlocks/OrderLoop.ServiceDefaults/OrderLoop.ServiceDefaults.csproj" />
+    <Project Path="src/Inventory/OrderLoop.Inventory.Api/OrderLoop.Inventory.Api.csproj" />
     <Project Path="src/Orders/OrderLoop.Orders.Api/OrderLoop.Orders.Api.csproj" />
+    <Project Path="src/Payments/OrderLoop.Payments.Api/OrderLoop.Payments.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OrderLoop.IntegrationTests/OrderLoop.IntegrationTests.csproj" />

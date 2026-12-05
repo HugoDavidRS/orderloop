@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../src/Orders/OrderLoop.Orders.Api/OrderLoop.Orders.Api.csproj" />
+    <ProjectReference Include="../../src/Inventory/OrderLoop.Inventory.Api/OrderLoop.Inventory.Api.csproj" />
+    <ProjectReference Include="../../src/Payments/OrderLoop.Payments.Api/OrderLoop.Payments.Api.csproj" />
     <ProjectReference Include="../../src/BuildingBlocks/OrderLoop.Messaging/OrderLoop.Messaging.csproj" />
   </ItemGroup>
 </Project>
