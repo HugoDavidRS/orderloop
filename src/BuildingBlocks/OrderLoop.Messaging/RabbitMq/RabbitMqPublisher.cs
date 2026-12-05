@@ -15,16 +15,16 @@ internal sealed class RabbitMqPublisher(RabbitMqConnection connection, IOptions<
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IChannel? _channel;
 
-    public async Task PublishAsync(OutboxMessage message, CancellationToken ct)
+    public async Task PublishAsync(OutboxMessage message, IReadOnlyDictionary<string, string> headers, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
         try
         {
             var channel = await GetChannelAsync(ct);
-            var headers = new Dictionary<string, object?>(StringComparer.Ordinal);
-            foreach (var (key, value) in message.Headers)
+            var amqpHeaders = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (var (key, value) in headers)
             {
-                headers[key] = value;
+                amqpHeaders[key] = value;
             }
 
             var properties = new BasicProperties
@@ -34,7 +34,7 @@ internal sealed class RabbitMqPublisher(RabbitMqConnection connection, IOptions<
                 ContentType = "application/json",
                 DeliveryMode = DeliveryModes.Persistent,
                 Timestamp = new AmqpTimestamp(message.OccurredAt.ToUnixTimeSeconds()),
-                Headers = headers,
+                Headers = amqpHeaders,
             };
 
             await channel.BasicPublishAsync(

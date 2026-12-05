@@ -6,21 +6,32 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Scalar.AspNetCore;
 
 namespace OrderLoop.ServiceDefaults;
 
 public static class ServiceDefaultsExtensions
 {
+    /// <summary>Prefijo de todos los ActivitySource y Meter propios del sistema.</summary>
+    public const string TelemetryPrefix = "OrderLoop.*";
+
     /// <summary>
     /// Registra lo que comparten los tres servicios: su DbContext sobre PostgreSQL con nombres
-    /// snake_case, health checks, Problem Details y OpenAPI.
+    /// snake_case, OpenTelemetry, health checks, Problem Details y OpenAPI.
     /// </summary>
-    public static TBuilder AddServiceDefaults<TBuilder, TDbContext>(this TBuilder builder, string connectionName)
+    public static TBuilder AddServiceDefaults<TBuilder, TDbContext>(this TBuilder builder, string connectionName, string serviceName)
         where TBuilder : IHostApplicationBuilder
         where TDbContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(builder);
+
+        builder.AddTelemetry(serviceName);
 
         builder.Services.AddDbContext<TDbContext>(options => options
             .UseNpgsql(builder.Configuration.GetConnectionString(connectionName))
@@ -30,6 +41,44 @@ public static class ServiceDefaultsExtensions
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks().AddDbContextCheck<TDbContext>("postgres", tags: ["ready"]);
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Trazas, métricas y logs con OpenTelemetry. Se exportan por OTLP solo si está definida
+    /// <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> (en docker compose apunta al dashboard de Aspire).
+    /// </summary>
+    public static TBuilder AddTelemetry<TBuilder>(this TBuilder builder, string serviceName)
+        where TBuilder : IHostApplicationBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.Logging.AddOpenTelemetry(logging =>
+        {
+            logging.IncludeFormattedMessage = true;
+            logging.IncludeScopes = true;
+        });
+
+        var telemetry = builder.Services.AddOpenTelemetry()
+            .ConfigureResource(resource => resource.AddService(serviceName, serviceNamespace: "orderloop"))
+            .WithTracing(tracing => tracing
+                .SetSampler(new ParentBasedSampler(new SkipRootClientSpansSampler()))
+                .AddSource(TelemetryPrefix)
+                .AddAspNetCoreInstrumentation(options =>
+                    options.Filter = context => !context.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal))
+                .AddHttpClientInstrumentation()
+                .AddNpgsql())
+            .WithMetrics(metrics => metrics
+                .AddMeter(TelemetryPrefix)
+                .AddAspNetCoreInstrumentation()
+                .AddHttpClientInstrumentation()
+                .AddRuntimeInstrumentation());
+
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+        {
+            telemetry.UseOtlpExporter();
+        }
 
         return builder;
     }

@@ -6,7 +6,7 @@ using OrderLoop.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults<WebApplicationBuilder, OrdersDbContext>("Orders");
+builder.AddServiceDefaults<WebApplicationBuilder, OrdersDbContext>("Orders", serviceName: "orders");
 
 builder.Services.AddMessaging<OrdersDbContext>(builder.Configuration, queueName: "orders")
     .AddHandler<StockReserved, StockReservedHandler>()

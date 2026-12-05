@@ -20,6 +20,12 @@ internal abstract partial class OrderEventHandler<TEvent>(OrdersDbContext db, Ti
         if (!Apply(order, message, clock.GetUtcNow()))
         {
             LogIgnored(logger, typeof(TEvent).Name, orderId, order.Status);
+            return;
+        }
+
+        if (order.IsFinal)
+        {
+            OrdersTelemetry.OrderFinished(order);
         }
     }
 

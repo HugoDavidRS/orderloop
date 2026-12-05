@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,8 @@ internal sealed partial class RabbitMqConsumer<TDbContext>(
     ILogger<RabbitMqConsumer<TDbContext>> logger) : BackgroundService
     where TDbContext : DbContext
 {
+    private const int ImmediateConflictRetries = 5;
+
     private readonly ILookup<string, HandlerRegistration> _handlers = registrations.ToLookup(r => r.EventName, StringComparer.Ordinal);
     private IChannel? _channel;
 
@@ -65,6 +68,11 @@ internal sealed partial class RabbitMqConsumer<TDbContext>(
             return;
         }
 
+        var attempt = MessageHeaders.GetAttempt(delivery.BasicProperties.Headers);
+        using var activity = MessagingTelemetry.StartProcess(
+            eventName, delivery.BasicProperties.MessageId, options.Value.QueueName, delivery.BasicProperties.Headers, attempt);
+        var started = Stopwatch.GetTimestamp();
+
         IIntegrationEvent message;
         try
         {
@@ -73,26 +81,66 @@ internal sealed partial class RabbitMqConsumer<TDbContext>(
         catch (JsonException ex)
         {
             LogPoison(logger, eventName, delivery.BasicProperties.MessageId, ex.Message);
+            activity?.SetStatus(ActivityStatusCode.Error, "JSON inválido");
+            Count(eventName, "dead_lettered");
             await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, ct);
             return;
         }
 
         try
         {
+            var processed = false;
             foreach (var registration in _handlers[eventName])
             {
-                await HandleOnceAsync(registration, messageId, message, ct);
+                processed |= await HandleWithConflictRetryAsync(registration, messageId, message, ct);
             }
 
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, ct);
+            Count(eventName, processed ? "processed" : "duplicate");
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            await RetryOrDeadLetterAsync(channel, delivery, ex, ct);
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+            activity?.AddException(ex);
+            var outcome = await RetryOrDeadLetterAsync(channel, delivery, ex, ct);
+            Count(eventName, outcome);
+        }
+        finally
+        {
+            MessagingTelemetry.ProcessDuration.Record(
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                new KeyValuePair<string, object?>("messaging.rabbitmq.destination.routing_key", eventName));
         }
     }
 
-    private async Task HandleOnceAsync(HandlerRegistration registration, Guid messageId, IIntegrationEvent message, CancellationToken ct)
+    private static void Count(string eventName, string outcome) =>
+        MessagingTelemetry.Consumed.Add(
+            1,
+            new KeyValuePair<string, object?>("messaging.rabbitmq.destination.routing_key", eventName),
+            new KeyValuePair<string, object?>("orderloop.outcome", outcome));
+
+    /// <summary>
+    /// Un conflicto de concurrencia optimista (dos mensajes tocando la misma fila) se resuelve
+    /// repitiendo de inmediato con datos frescos; no hace falta pasar por la cola de reintentos.
+    /// </summary>
+    private async Task<bool> HandleWithConflictRetryAsync(HandlerRegistration registration, Guid messageId, IIntegrationEvent message, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await HandleOnceAsync(registration, messageId, message, ct);
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < ImmediateConflictRetries)
+            {
+                Activity.Current?.AddEvent(new ActivityEvent("concurrency_conflict", tags: new ActivityTagsCollection { ["orderloop.retry"] = attempt }));
+                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(5, 25)), clock, ct);
+            }
+        }
+    }
+
+    /// <summary>Devuelve false si el manejador ya había procesado este mensaje.</summary>
+    private async Task<bool> HandleOnceAsync(HandlerRegistration registration, Guid messageId, IIntegrationEvent message, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
@@ -103,7 +151,7 @@ internal sealed partial class RabbitMqConsumer<TDbContext>(
         if (alreadyProcessed)
         {
             LogDuplicate(logger, registration.EventName, messageId, registration.HandlerName);
-            return;
+            return false;
         }
 
         await registration.InvokeAsync(scope.ServiceProvider, message, ct);
@@ -118,15 +166,17 @@ internal sealed partial class RabbitMqConsumer<TDbContext>(
         {
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+            return true;
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, TableName: ModelBuilderExtensions.InboxTable })
         {
             // Otra entrega del mismo mensaje terminó primero: sus cambios ya están guardados.
             LogDuplicate(logger, registration.EventName, messageId, registration.HandlerName);
+            return false;
         }
     }
 
-    private async Task RetryOrDeadLetterAsync(IChannel channel, BasicDeliverEventArgs delivery, Exception error, CancellationToken ct)
+    private async Task<string> RetryOrDeadLetterAsync(IChannel channel, BasicDeliverEventArgs delivery, Exception error, CancellationToken ct)
     {
         var settings = options.Value;
         var attempt = MessageHeaders.GetAttempt(delivery.BasicProperties.Headers);
@@ -136,7 +186,7 @@ internal sealed partial class RabbitMqConsumer<TDbContext>(
         {
             LogDeadLettered(logger, error, eventName, delivery.BasicProperties.MessageId, attempt);
             await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, ct);
-            return;
+            return "dead_lettered";
         }
 
         var delay = MessageHeaders.RetryDelay(settings.RetryBaseDelay, attempt);
@@ -161,6 +211,7 @@ internal sealed partial class RabbitMqConsumer<TDbContext>(
             body: delivery.Body.ToArray(),
             cancellationToken: ct);
         await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, ct);
+        return "retried";
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)

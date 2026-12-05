@@ -32,6 +32,7 @@ public static class MessagingServiceCollectionExtensions
         services.TryAddSingleton<RabbitMqConnection>();
         services.TryAddSingleton<RabbitMqPublisher>();
         services.TryAddScoped<IOutbox, Outbox<TDbContext>>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutboxHeaderEnricher, TraceContextEnricher>());
 
         services.AddHostedService<OutboxDispatcher<TDbContext>>();
         services.AddHostedService<RabbitMqConsumer<TDbContext>>();

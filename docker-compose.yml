@@ -1,0 +1,97 @@
+# Sistema completo: docker compose up --build
+#   Pedidos     http://localhost:8081/scalar
+#   Inventario  http://localhost:8082/scalar
+#   Pagos       http://localhost:8083/scalar
+#   Trazas, métricas y logs (Aspire Dashboard)  http://localhost:18888
+#   RabbitMQ (orderloop / orderloop)            http://localhost:15672
+
+x-service: &service
+  build:
+    context: .
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+  environment: &service-env
+    ASPNETCORE_ENVIRONMENT: Production
+    Database__MigrateOnStartup: "true"
+    Messaging__ConnectionString: amqp://orderloop:orderloop@rabbitmq:5672/
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
+    OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+    OTEL_METRIC_EXPORT_INTERVAL: "5000"
+
+services:
+  orders:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: Orders
+    image: orderloop-orders
+    ports: ["8081:8080"]
+    environment:
+      <<: *service-env
+      ConnectionStrings__Orders: Host=postgres;Database=orders;Username=orderloop;Password=orderloop;GSS Encryption Mode=Disable
+
+  inventory:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: Inventory
+    image: orderloop-inventory
+    ports: ["8082:8080"]
+    environment:
+      <<: *service-env
+      ConnectionStrings__Inventory: Host=postgres;Database=inventory;Username=orderloop;Password=orderloop;GSS Encryption Mode=Disable
+
+  payments:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: Payments
+    image: orderloop-payments
+    ports: ["8083:8080"]
+    environment:
+      <<: *service-env
+      ConnectionStrings__Payments: Host=postgres;Database=payments;Username=orderloop;Password=orderloop;GSS Encryption Mode=Disable
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: orderloop
+      POSTGRES_PASSWORD: orderloop
+      POSTGRES_DB: postgres
+    ports: ["5432:5432"]
+    volumes:
+      - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orderloop -d payments"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: orderloop
+      RABBITMQ_DEFAULT_PASS: orderloop
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports: ["18888:18888"]
+
+volumes:
+  postgres-data:
